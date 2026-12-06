@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>多機遠端監控系統</title>
+
+    <!-- 載入 CSS 樣式檔案 -->
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <!-- 監控系統標題 -->
+    <h1>多機遠端監控系統</h1>
+	<!-- 顯示最新監控時間 -->
+<p class="update-time">
+    最後監控時間：{{ last_update }}
+</p>
+<!-- 顯示網頁自動更新頻率 -->
+<p class="update-time">
+    網頁每 30 秒自動更新｜監控資料每 5 分鐘收集
+</p>
+<!-- === 主機狀態統計區塊 === -->
+<div class="summary">
+
+    <div class="card">
+        <h3>監控主機總數</h3>
+        <span class="TOTAL">{{ total }}</span>
+    </div>
+
+    <div class="card">
+        <h3>正常主機</h3>
+        <span class="OK">{{ ok }}</span>
+    </div>
+
+    <div class="card">
+        <h3>異常主機</h3>
+        <span class="WARNING">{{ warning }}</span>
+    </div>
+
+    <div class="card">
+        <h3>離線主機</h3>
+        <span class="UNREACHABLE">{{ unreachable }}</span>
+    </div>
+
+</div>
+
+    <!-- 主機監控資料總表 -->
+    <table>
+        <tr>
+            <th>主機</th>
+            <th>狀態</th>
+            <th>磁碟使用率</th>
+            <th>記憶體使用率</th>
+            <th>系統負載</th>
+            <th>程序狀態</th>
+        </tr>
+
+        <!-- 逐一顯示各主機的最新紀錄 -->
+        {% for host in hosts %}
+        <tr>
+            <td>{{ host.host }}</td>
+
+            <!-- 根據主機狀態套用不同顏色 -->
+            <td class="{{ host.status }}">
+                {{ host.status }}
+            </td>
+	    <!-- 磁碟使用率進度條 -->
+            <td>
+            {% if host.disk %}
+            {{ host.disk }}%
+            <progress value="{{ host.disk }}" max="100"></progress>
+            {% else %}
+        	-
+            {% endif %}
+	   </td>
+
+	    <!-- 記憶體使用率進度條 -->
+	   <td>
+           {% if host.mem %}
+             {{ host.mem }}%
+            <progress value="{{ host.mem }}" max="100"></progress>
+   	 {% else %}
+        	-
+   	 {% endif %}
+	</td>
+
+
+            <!-- 將 load100 還原成小數負載 -->
+            <td>
+                {{ "%.2f"|format(host.load100|int / 100)
+                   if host.load100 else "-" }}
+            </td>
+
+            <!-- 將程序狀態轉換成容易理解的文字 -->
+            <td>
+                {% if host.proc_running == "1" %}
+                    運作中
+                {% elif host.proc_running == "0" %}
+                    已停止
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+
+    </table>
+<!-- === 歷史趨勢圖表區塊 === -->
+<div class="chart-panel">
+
+    <h2>歷史監控趨勢</h2>
+
+    <!-- 動態產生主機選擇清單 -->
+    <label>選擇主機：</label>
+
+    <select id="hostSelect">
+        {% for host in hosts %}
+            <option value="{{ host.host }}">
+                {{ host.host }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <!-- 圖表繪製區域 -->
+    <canvas id="historyChart"></canvas>
+
+</div>
+
+<!-- 載入 Chart.js 圖表函式庫 -->
+<script src="{{ url_for('static', filename='chart.js') }}"></script>
+
+<!-- 載入自行撰寫的圖表控制程式 -->
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Python 開發環境
+.venv/
+__pycache__/
+*.pyc
+
+# 監控執行紀錄
+monitor.csv
+monitor.log
+cron.log
+
+# SSH 私鑰及敏感資訊
+.ssh/
+id_ed25519
+.env
