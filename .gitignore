@@ -12,3 +12,14 @@ cron.log
 .ssh/
 id_ed25519
 .env
+# 自動告警通知設定與狀態紀錄
+notify.conf
+notify_state.tsv
+notify_alias.tsv
+notify.log
+notify.lock
+# 通知程式暫存檔
+notify_state.tsv.*
+# Cron 執行紀錄與鎖定檔
+cron_monitor.log
+run_monitor.lock
