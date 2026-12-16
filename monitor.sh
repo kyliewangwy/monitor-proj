@@ -16,6 +16,15 @@ CSV_FILE="${BASE_DIR}/monitor.csv"
 # SSH 連線參數：不讀取標準輸入(-n)、不卡密碼詢問(BatchMode)、5秒超時(ConnectTimeout)
 SSH_OPT="-n -o BatchMode=yes -o ConnectTimeout=5"
 
+source "${BASE_DIR}/discord.env"
+send_discord(){
+        local message="$1"
+        curl -sS -o /dev/null \
+                -H "Content-Type: application/json" \
+                -d "$(jq -n --arg content "$message" '{content:$content}')" \
+                "$DISCORD_WEBHOOK"
+}
+
 # 檢查 hosts.txt 是否存在
 if [ ! -f "$HOSTS_FILE" ]; then
     echo "錯誤：找不到主機清單 $HOSTS_FILE"
@@ -58,6 +67,17 @@ while read -r host; do
 
         reason_str="${reasons[*]:-Normal}"
 
+	if [ "$status" = "WARNING" ]; then
+                send_discord "多機監控告警
+        主機：${host}
+        狀態：${status}
+        原因：${reason_str}
+        磁碟：${disk}%
+        記憶體：${mem}%
+        Load100：${Load100}
+        程序：${proc_running}"
+        fi
+
         # 輸出總表、附加寫入 Log 與 CSV (符合驗收 2-3, 2-4, 2-5, 3-4)
         printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "$host" "$status" "${disk}%" "${mem}%" "$load100" "$proc_running"
         echo "[$timestamp] [$host] [$status] disk=${disk}% mem=${mem}% load100=${load100} proc=${proc_running} (${reason_str})" >> "$LOG_FILE"
@@ -66,7 +86,13 @@ while read -r host; do
     else
         # 機器離線處理：標示 UNREACHABLE 且不卡住後續檢查 (符合驗收 3-5, 3-6)
         status="UNREACHABLE"
-        printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "$host" "$status" "-" "-" "-" "-"
+
+        send_discord "多機監控離線告警
+        主機：${host}
+        狀態：UNREACHABLE
+        原因：SSH連線失敗或逾時"
+
+	printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "$host" "$status" "-" "-" "-" "-"
         echo "[$timestamp] [$host] [$status] Connection failed or timed out" >> "$LOG_FILE"
         echo "${timestamp},${host},${status},,,," >> "$CSV_FILE"
     fi
