@@ -16,13 +16,25 @@ CSV_FILE="${BASE_DIR}/monitor.csv"
 # SSH 連線參數：不讀取標準輸入(-n)、不卡密碼詢問(BatchMode)、5秒超時(ConnectTimeout)
 SSH_OPT="-n -o BatchMode=yes -o ConnectTimeout=5"
 
-source "${BASE_DIR}/discord.env"
+# 載入 Discord 設定（設定檔存在才載入，避免新環境缺少 discord.env 時直接中斷）
+DISCORD_WEBHOOK="${DISCORD_WEBHOOK:-}"
+if [ -f "${BASE_DIR}/discord.env" ]; then
+    source "${BASE_DIR}/discord.env"
+fi
+
 send_discord(){
-        local message="$1"
-        curl -sS -o /dev/null \
-                -H "Content-Type: application/json" \
-                -d "$(jq -n --arg content "$message" '{content:$content}')" \
-                "$DISCORD_WEBHOOK"
+    local message="$1"
+    # 未設定真實 Discord Webhook 網址，或系統未安裝 curl / jq 時直接略過，不中斷監控主流程
+    if [[ ! "${DISCORD_WEBHOOK:-}" =~ ^https://(discord|discordapp)\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]]; then
+        return 0
+    fi
+    if ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+        return 0
+    fi
+    curl -sS --max-time 10 -o /dev/null \
+        -H "Content-Type: application/json" \
+        -d "$(jq -n --arg content "$message" '{content:$content}')" \
+        "$DISCORD_WEBHOOK" || true
 }
 
 # 檢查 hosts.txt 是否存在
@@ -41,7 +53,8 @@ printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "HOST" "STATUS" "DISK%" "MEM%" "LOAD1
 echo "--------------------------------------------------------------------"
 
 # === 2. 多機迴圈逐一檢查 (符合驗收 3-2, 3-3) ===
-while read -r host; do
+while read -r host || [[ -n "$host" ]]; do
+    host="${host%$'\r'}"
     # 跳過空行與 # 開頭的註解
     [[ -z "$host" || "$host" == \#* ]] && continue
 
@@ -67,14 +80,14 @@ while read -r host; do
 
         reason_str="${reasons[*]:-Normal}"
 
-	if [ "$status" = "WARNING" ]; then
-                send_discord "多機監控告警
+        if [ "$status" = "WARNING" ]; then
+            send_discord "多機監控告警
         主機：${host}
         狀態：${status}
         原因：${reason_str}
         磁碟：${disk}%
         記憶體：${mem}%
-        Load100：${Load100}
+        Load100：${load100}
         程序：${proc_running}"
         fi
 
@@ -92,7 +105,7 @@ while read -r host; do
         狀態：UNREACHABLE
         原因：SSH連線失敗或逾時"
 
-	printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "$host" "$status" "-" "-" "-" "-"
+        printf "%-22s %-13s %-6s %-6s %-8s %-6s\n" "$host" "$status" "-" "-" "-" "-"
         echo "[$timestamp] [$host] [$status] Connection failed or timed out" >> "$LOG_FILE"
         echo "${timestamp},${host},${status},,,," >> "$CSV_FILE"
     fi

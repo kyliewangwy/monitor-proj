@@ -1,4 +1,3 @@
-:::writing{variant="document" id="81642"}
 # ntfy 自動告警通知系統
 
 ## 一、功能介紹
@@ -126,4 +125,3 @@ ntfy
 - GitHub：https://github.com/binwiederhier/ntfy
 
 本功能透過 HTTP API 串接 ntfy 通知服務。
-:::

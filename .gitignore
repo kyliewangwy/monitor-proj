@@ -12,6 +12,7 @@ cron.log
 .ssh/
 id_ed25519
 .env
+discord.env
 # 自動告警通知設定與狀態紀錄
 notify.conf
 notify_state.tsv
